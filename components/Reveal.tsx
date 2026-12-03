@@ -1,28 +1,43 @@
 "use client";
 import { useEffect, useRef, useState, ReactNode } from "react";
 
-export default function Reveal({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
-  const ref = useRef<HTMLDivElement>(null);
+type Props = {
+  children: ReactNode;
+  delay?: number;
+  className?: string;
+};
+
+export default function Reveal({ children, delay = 0, className = "" }: Props) {
+  const ref = useRef<HTMLDivElement | null>(null);
   const [v, setV] = useState(false);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (typeof window === "undefined") return;
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) {
+      setV(true);
+      return;
+    }
     const io = new IntersectionObserver(
-      ([e]) => e.isIntersecting && setV(true),
-      { threshold: 0.12 }
+      ([e]) => {
+        if (e.isIntersecting) {
+          setV(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
+
   return (
     <div
       ref={ref}
-      style={{
-        transition: "opacity 1s ease-out, transform 1s ease-out",
-        transitionDelay: `${delay}ms`,
-        opacity: v ? 1 : 0,
-        transform: v ? "translateY(0)" : "translateY(14px)",
-      }}
+      className={`reveal-base ${v ? "reveal-in" : ""} ${className}`}
+      style={{ transitionDelay: `${delay}ms` }}
     >
       {children}
     </div>
